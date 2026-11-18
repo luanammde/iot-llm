@@ -1,0 +1,10 @@
+.env
+.wwebjs_auth/
+.wwebjs_cache/
+node_modules/
+venv/
+__pycache__/
+audit.jsonl
+alertas.json
+.DS_Store
+
