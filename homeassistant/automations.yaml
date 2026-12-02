@@ -1,0 +1,28 @@
+- alias: Alerta temperatura alta
+  description: Regra fixa, sem LLM. Temperatura maior ou igual a 30 graus avisa no WhatsApp.
+  triggers:
+    - trigger: numeric_state
+      entity_id: sensor.temperatura_sala
+      above: 29.99
+  actions:
+    - action: mqtt.publish
+      data:
+        topic: bot/saida
+        payload: >
+          {"to": "5584999999999@c.us", "text": "⚠️ ALERTA: temperatura em {{ states('sensor.temperatura_sala') }} °C (limite 30 °C)"}
+  mode: single
+
+- alias: Alerta falha do sensor
+  description: Sensor indisponível por mais de 1 minuto.
+  triggers:
+    - trigger: state
+      entity_id: sensor.temperatura_sala
+      to: unavailable
+      for: "00:01:00"
+  actions:
+    - action: mqtt.publish
+      data:
+        topic: bot/saida
+        payload: >
+          {"to": "5584999999999@c.us", "text": "⚠️ FALHA: o sensor de temperatura está sem dados há mais de 1 minuto."}
+  mode: single
