@@ -21,6 +21,7 @@ E = os.environ
 AUTH = [n.strip() for n in E["AUTHORIZED"].split(",") if n.strip()]
 MODEL = E.get("MODEL") or E.get("OLLAMA_MODEL", "hermes3:8b")
 HORA_RESUMO = E.get("HORA_RESUMO", "18:00")
+MAX_MSG_MIN = int(E.get("MAX_MSG_MIN", "5"))  # menor que o limite de saída do bot (8/min)
 HA = {
     "url": E["HA_URL"].rstrip("/"),
     "h": {"Authorization": f"Bearer {E['HA_TOKEN']}"},
@@ -61,7 +62,7 @@ def responder(to, text):
         cli.publish("bot/saida", json.dumps({"to": to, "text": text}, ensure_ascii=False))
 
 
-def dentro_do_limite(n, maximo=10):
+def dentro_do_limite(n, maximo=MAX_MSG_MIN):
     agora = time.time()
     hist_msgs[n] = [t for t in hist_msgs[n] if agora - t < 60]
     if len(hist_msgs[n]) >= maximo:
@@ -302,6 +303,7 @@ def comando_simples(quem, t):
 
 def tratar(quem, texto):
     if quem not in AUTH:
+        audit(quem=quem, pedido=texto, evento="bloqueado_nao_autorizado")
         return
     if not dentro_do_limite(quem):
         return responder(quem, "⚠️ Muitas mensagens. Aguarde um minuto.")

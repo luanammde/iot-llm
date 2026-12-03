@@ -91,7 +91,13 @@ client.on('message_create', async (msg) => {
   }
   if (msg.body.startsWith('🤖 ') || msg.body.startsWith('⚠️')) return;
 
-  if (!msg.fromMe || msg.from.endsWith('@g.us') || msg.to.endsWith('@g.us')) return;
+  if (!msg.fromMe) {
+    if (!msg.from.endsWith('@g.us') && msg.from !== 'status@broadcast') {
+      console.log(`[IGNORADO] Mensagem de outro número (${msg.from}) descartada: não autorizado`);
+    }
+    return;
+  }
+  if (msg.from.endsWith('@g.us') || msg.to.endsWith('@g.us')) return;
 
   if (authorizedList.length === 0) {
     console.log(`[DESCOBERTA] Seu ID de chat próprio é: ${msg.to} | Mensagem: "${msg.body}"`);

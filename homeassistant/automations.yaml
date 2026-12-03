@@ -9,7 +9,7 @@
       data:
         topic: bot/saida
         payload: >
-          {"to": "37791585030368@lid", "text": "⚠️ ALERTA: temperatura em {{ states('sensor.temperatura_sala') }} °C (limite 30 °C)"}
+          {"to": "5584999999999@c.us", "text": "⚠️ ALERTA: temperatura em {{ states('sensor.temperatura_sala') }} °C (limite 30 °C)"}
   mode: single
 
 - alias: Alerta falha do sensor
@@ -24,5 +24,5 @@
       data:
         topic: bot/saida
         payload: >
-          {"to": "37791585030368@lid", "text": "⚠️ FALHA: o sensor de temperatura está sem dados há mais de 1 minuto."}
+          {"to": "5584999999999@c.us", "text": "⚠️ FALHA: o sensor de temperatura está sem dados há mais de 1 minuto."}
   mode: single
