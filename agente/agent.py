@@ -20,6 +20,7 @@ load_dotenv(dotenv_path=BASE_DIR / ".env")
 E = os.environ
 AUTH = [n.strip() for n in E["AUTHORIZED"].split(",") if n.strip()]
 MODEL = E.get("MODEL") or E.get("OLLAMA_MODEL", "hermes3:8b")
+HORA_RESUMO = E.get("HORA_RESUMO", "18:00")
 HA = {
     "url": E["HA_URL"].rstrip("/"),
     "h": {"Authorization": f"Bearer {E['HA_TOKEN']}"},
@@ -245,16 +246,58 @@ def chamar_llm(quem, texto):
     return "Não consegui concluir o pedido."
 
 
+# RESUMO DIÁRIO (DESAFIO 1)
+def gerar_resumo():
+    dados = {n: consultar_historico(n, 24) for n in SENSORES}
+    try:
+        r = llm.chat(
+            model=MODEL,
+            messages=[
+                {
+                    "role": "system",
+                    "content": "Você escreve resumos curtos em português para WhatsApp. Use só os dados fornecidos.",
+                },
+                {
+                    "role": "user",
+                    "content": "Resuma a variação do dia em 3 a 4 frases, com dados das últimas 24 horas: "
+                    + json.dumps(dados, ensure_ascii=False),
+                },
+            ],
+        )
+        return "📊 Resumo do dia\n" + r.message.content
+    except Exception:
+        return "📊 Resumo do dia (sem IA)\n" + json.dumps(dados, ensure_ascii=False)
+
+
+def resumo_diario():
+    feito = None
+    while True:
+        agora = datetime.now()
+        if agora.strftime("%H:%M") == HORA_RESUMO and feito != agora.date():
+            feito = agora.date()
+            if AUTH:
+                responder(AUTH[0], gerar_resumo())
+        time.sleep(20)
+
+
 # FLUXO DA MENSAGEM
 def comando_simples(quem, t):
     p = t.lower().split()
     if p[0] == "/status":
         return json.dumps({**{k: v[0] for k, v in ultimo.items()}, **estado}, ensure_ascii=False)
+    if p[0] == "/resumo":
+        res = gerar_resumo()
+        audit(quem=quem, pedido=t, tool="resumo_diario", resultado=res[:120])
+        return res
     if p[0] in ("/ligar", "/desligar") and len(p) > 1:
-        r = controlar_dispositivo(nome=p[1].strip("\x27\""), acao="ON" if p[0] == "/ligar" else "OFF", quem=quem)
+        r = controlar_dispositivo(
+            nome=p[1].strip("'\""),
+            acao="ON" if p[0] == "/ligar" else "OFF",
+            quem=quem,
+        )
         audit(quem=quem, pedido=t, tool="comando_simples", resultado=r)
         return r.get("pergunta") or ("Feito ✓" if r.get("ok") else r.get("erro"))
-    return "Comandos: /status, /ligar <disp>, /desligar <disp>"
+    return "Comandos: /status, /resumo, /ligar <disp>, /desligar <disp>"
 
 
 def tratar(quem, texto):
@@ -274,7 +317,7 @@ def tratar(quem, texto):
         resp = chamar_llm(quem, t)
     except Exception as e:
         audit(quem=quem, pedido=t, erro=str(e))
-        resp = "⚠️ IA indisponível. Use /status, /ligar <disp> ou /desligar <disp>."
+        resp = "⚠️ IA indisponível. Use /status, /resumo, /ligar <disp> ou /desligar <disp>."
     responder(quem, resp)
 
 
@@ -324,5 +367,6 @@ if __name__ == "__main__":
     cli.on_connect, cli.on_message = on_connect, on_message
     cli.connect(E["MQTT_HOST"], int(E.get("MQTT_PORT", 1883)))
     threading.Thread(target=vigia_alertas, daemon=True).start()
-    print(f"[AGENTE] Escutando bot/entrada com modelo '{MODEL}'...")
+    threading.Thread(target=resumo_diario, daemon=True).start()
+    print(f"[AGENTE] Escutando bot/entrada com modelo '{MODEL}' (resumo diário às {HORA_RESUMO})...")
     cli.loop_forever()
